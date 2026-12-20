@@ -1,12 +1,13 @@
 using DevExpress.XtraEditors;
 using System;
-using System.Drawing;
-using System.Windows.Forms;
-using VibeMap.Utils;
+using System.Collections.Generic;
 using System.Data.SQLite;
+using System.Drawing;
 using System.IO;
-
+using System.Threading.Tasks;
+using System.Windows.Forms;
 using VibeMap.Services;
+using VibeMap.Utils;
 
 namespace VibeMap.Forms
 {
@@ -15,7 +16,7 @@ namespace VibeMap.Forms
         private string _username;
         private string selectedCategory = "FİLMLER";
         private bool _isChangingSelection = false;
-        private PanelControl pnlNavMenu; // Container for centering nav items
+        private PanelControl pnlNavMenu;
 
         public FrmHome(string username)
         {
@@ -38,58 +39,44 @@ namespace VibeMap.Forms
             pnlNavMenu.BorderStyle = DevExpress.XtraEditors.Controls.BorderStyles.NoBorder;
             pnlNavMenu.BackColor = Color.Transparent;
             pnlNavMenu.Height = pnlTopNav.Height;
-            pnlNavMenu.Tag = "KeepTransparent"; // Hint for ThemeManager maybe? (Optional)
-            
-            // Collect nav labels (order matters for visual flow)
+            pnlNavMenu.Tag = "KeepTransparent";
+
             LabelControl[] navLabels = { lblNavHome, lblNavEverything, lblNavOldRecs, lblNavWatched, lblNavWishlist, lblNavSettings };
-            
+
             int currentX = 0;
             int spacing = 30;
 
             foreach (var lbl in navLabels)
             {
                 lbl.Parent = pnlNavMenu;
-                lbl.Location = new Point(currentX, 35); // Keep original Y
+                lbl.Location = new Point(currentX, 35);
                 currentX += lbl.Width + spacing;
             }
 
             pnlNavMenu.Width = currentX - spacing;
             pnlTopNav.Controls.Add(pnlNavMenu);
-            
-            // Move theme toggle to the far right relative to screen or keep it in nav?
-            // Let's keep it on the far right of the top bar for better UX
-            btnThemeToggle.Parent = pnlTopNav; 
+            btnThemeToggle.Parent = pnlTopNav;
         }
 
         private void FrmHome_Resize(object sender, EventArgs e)
         {
-            // Center Navigation Menu
             if (pnlNavMenu != null) LayoutHelper.CenterHorizontal(pnlNavMenu);
-
-            // Theme toggle to far right
             btnThemeToggle.Left = pnlTopNav.Width - btnThemeToggle.Width - 20;
-
-            // Center Categories Panel
+            pnlSettings.Left = Math.Max(10, this.ClientSize.Width - pnlSettings.Width - 20);
             LayoutHelper.CenterHorizontal(pnlCategories, 100);
-
-            // Center Hero Image relative to window
-            LayoutHelper.CenterHorizontal(picHeroMain, pnlCategories.Bottom + 5);
-
-            // Center SELECT button if visible
+            LayoutHelper.CenterHorizontal(picHeroMain, pnlCategories.Bottom + 8);
             LayoutHelper.CenterHorizontal(btnMainSelect, picHeroMain.Bottom + 5);
-            
-            // Robot position (dynamic right-side sticking)
-            picRobot.Left = this.ClientSize.Width - picRobot.Width - 100;
-            picRobot.Top = this.ClientSize.Height - picRobot.Height - 150;
 
-            // Magnified panel centering
+            picRobot.Left = this.ClientSize.Width - picRobot.Width - 60;
+            picRobot.Top = this.ClientSize.Height - picRobot.Height - 90;
+
             if (pnlMagnified.Visible) LayoutHelper.CenterControl(pnlMagnified);
         }
 
         private void LoadUserProfile()
         {
-            SetDefaultProfilePicture(); // Fallback
-            lblUsername.Text = _username; // Default to username
+            SetDefaultProfilePicture();
+            lblUsername.Text = _username;
 
             try
             {
@@ -103,14 +90,12 @@ namespace VibeMap.Forms
                         {
                             if (reader.Read())
                             {
-                                // Load Picture
                                 string path = reader["ProfilePicturePath"]?.ToString();
                                 if (!string.IsNullOrEmpty(path) && File.Exists(path))
                                 {
-                                    try { picProfile.Image = Image.FromFile(path); } catch { }
+                                    try { picProfile.Image = ImageLoader.LoadLocalCopy(path); } catch { }
                                 }
 
-                                // Load Name
                                 string displayName = reader["DisplayName"]?.ToString();
                                 if (!string.IsNullOrEmpty(displayName))
                                 {
@@ -123,39 +108,38 @@ namespace VibeMap.Forms
             }
             catch (Exception ex)
             {
-                // Simple warning, don't crash the whole app just for profile info
                 Console.WriteLine("Could not load full profile: " + ex.Message);
             }
         }
 
         private void SetDefaultProfilePicture()
         {
-            string brainPath = @"C:\Users\MSİ\.gemini\antigravity\brain\cd1dad2d-f6ca-4c3e-a029-f51795f5fae9\";
+            string assetsDir = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Assets");
 
-            string avatarPath = Path.Combine(brainPath, "human_default_avatar_1766822941858.png");
+            string avatarPath = Path.Combine(assetsDir, "default_avatar.png");
             if (File.Exists(avatarPath))
             {
-                picProfile.Image = Image.FromFile(avatarPath);
+                picProfile.Image = ImageLoader.LoadLocalCopy(avatarPath);
             }
 
-            // --- HERO IMAGE ---
-            SyncCategoryUI();
-
-            // --- ROBOT IMAGE ---
-            string robotPath = @"C:\Users\MSİ\.gemini\antigravity\brain\703709a7-ea6d-4f33-b648-39208d596c61\uploaded_image_1767213944680.png";
+            string robotPath = Path.Combine(assetsDir, "robot.png");
             if (File.Exists(robotPath))
             {
                 try
                 {
-                    Bitmap bmp = new Bitmap(robotPath);
-                    bmp.MakeTransparent(Color.White); // Match the generated asset's background
-                    picRobot.Image = bmp;
+                    var loaded = ImageLoader.LoadLocalCopy(robotPath);
+                    if (loaded != null)
+                    {
+                        Bitmap bmp = new Bitmap(loaded);
+                        loaded.Dispose();
+                        bmp.MakeTransparent(Color.White);
+                        picRobot.Image = bmp;
+                    }
                 }
-                catch { picRobot.Image = Image.FromFile(robotPath); }
+                catch { }
             }
             picRobot.BackColor = Color.Transparent;
 
-            // Ensure initial sync
             SyncCategoryUI();
         }
 
@@ -171,7 +155,6 @@ namespace VibeMap.Forms
 
         private void CategoryCheck_Changed(object sender, EventArgs e)
         {
-            // Simply trigger sync when any check state changes
             if (_isChangingSelection) return;
             SyncCategoryUI();
         }
@@ -181,29 +164,30 @@ namespace VibeMap.Forms
             _isChangingSelection = true;
             try
             {
-                // 1. Resolve active state from controls (Source of Truth)
                 if (chkGames.Checked) selectedCategory = "OYUNLAR";
                 else if (chkSeries.Checked) selectedCategory = "DİZİLER";
+                else if (chkMusic.Checked) selectedCategory = "MÜZİK";
                 else if (chkMovies.Checked) selectedCategory = "FİLMLER";
 
-                // 2. Update Hero Image
-                string brainPath = @"C:\Users\MSİ\.gemini\antigravity\brain\1ea163e8-df9e-4d55-8390-d996c366e94c\";
-                string fileName = "";
+                string assetsDir = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Assets");
+                string fileName = "hero_movies.png";
 
-                if (selectedCategory == "OYUNLAR") fileName = "uploaded_image_1_1767278774795.png";
-                else if (selectedCategory == "DİZİLER") fileName = "uploaded_image_0_1767278774795.png";
-                else if (selectedCategory == "FİLMLER") fileName = "uploaded_image_2_1767278774795.png";
+                if (selectedCategory == "OYUNLAR") fileName = "hero_games.png";
+                else if (selectedCategory == "DİZİLER") fileName = "hero_series.png";
+                else if (selectedCategory == "MÜZİK") fileName = "hero_music.png";
 
-                string fullPath = Path.Combine(brainPath, fileName);
+                string fullPath = Path.Combine(assetsDir, fileName);
                 if (File.Exists(fullPath))
                 {
-                    picHeroMain.Image = Image.FromFile(fullPath);
+                    var oldImg = picHeroMain.Image;
+                    picHeroMain.Image = ImageLoader.LoadLocalCopy(fullPath);
+                    if (oldImg != null) oldImg.Dispose();
                 }
 
-                // 3. Update SELECT Button Visibility
                 btnSelectGames.Visible = (selectedCategory == "OYUNLAR");
                 btnSelectSeries.Visible = (selectedCategory == "DİZİLER");
                 btnSelectMovies.Visible = (selectedCategory == "FİLMLER");
+                btnSelectMusic.Visible = (selectedCategory == "MÜZİK");
             }
             finally
             {
@@ -211,35 +195,67 @@ namespace VibeMap.Forms
             }
         }
 
-
         private void ApplyCosmicBackground() { }
 
         private void FrmHome_Load(object sender, EventArgs e)
         {
         }
 
-        private void GenreButton_Click(object sender, EventArgs e)
+        private async void GenreButton_Click(object sender, EventArgs e)
         {
-            using (FrmMood frmMood = new FrmMood())
+            string mood;
+            using (FrmMood frmMood = new FrmMood(selectedCategory))
             {
-                if (frmMood.ShowDialog() == DialogResult.OK)
+                if (frmMood.ShowDialog() != DialogResult.OK)
+                    return;
+                mood = frmMood.UserMood;
+            }
+
+            var sessionExcluded = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+            while (true)
+            {
+                SetLoadingState(true);
+                Recommendation rec = null;
+                try
                 {
-                    string mood = frmMood.UserMood;
-                    var rec = RecommendationService.GetRecommendation(_username, selectedCategory, mood);
-                    
-                    if (rec != null)
-                    {
-                        using (var frmRec = new FrmRecommendation(_username, selectedCategory, rec.Title, rec.Description, rec.ImagePath, rec.ActionLink))
-                        {
-                            frmRec.ShowDialog();
-                        }
-                    }
-                    else
-                    {
-                        XtraMessageBox.Show($"Henüz bu ruh hali için bir önerimiz yok, ancak seçiminiz kaydedildi!", "Bilgi", MessageBoxButtons.OK, MessageBoxIcon.Information);
-                    }
+                    rec = await RecommendationService.GetSmartRecommendationAsync(_username, selectedCategory, mood, sessionExcluded);
+                }
+                catch (Exception ex)
+                {
+                    XtraMessageBox.Show("Öneri alınırken hata oluştu: " + ex.Message, "Hata", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                }
+                finally
+                {
+                    SetLoadingState(false);
+                }
+
+                if (rec == null)
+                {
+                    XtraMessageBox.Show(
+                        "Bu kategori ve ruh hali için başka yeni öneri kalmadı.",
+                        "Bilgi",
+                        MessageBoxButtons.OK,
+                        MessageBoxIcon.Information);
+                    break;
+                }
+
+                sessionExcluded.Add(rec.Title);
+
+                using (var frmRec = new FrmRecommendation(rec, _username))
+                {
+                    var result = frmRec.ShowDialog();
+                    if (result != DialogResult.Retry)
+                        break;
                 }
             }
+        }
+
+        private void SetLoadingState(bool isLoading)
+        {
+            this.Cursor = isLoading ? Cursors.WaitCursor : Cursors.Default;
+            pnlCategories.Enabled = !isLoading;
+            btnMainSelect.Enabled = !isLoading;
         }
 
         private void lblNavSettings_Click(object sender, EventArgs e)
@@ -269,7 +285,7 @@ namespace VibeMap.Forms
             if (lbl == lblNavWatched)
             {
                 filter = "İzlenenler";
-                title = "Aktivite Geçmişi";
+                title = "İzledim";
             }
             else if (lbl == lblNavOldRecs)
             {
@@ -303,7 +319,6 @@ namespace VibeMap.Forms
 
                         File.Copy(ofd.FileName, destPath, true);
 
-                        // Update database
                         using (var con = DbConnection.GetUserConnection())
                         {
                             con.Open();
@@ -315,7 +330,7 @@ namespace VibeMap.Forms
                             }
                         }
 
-                        picProfile.Image = Image.FromFile(destPath);
+                        picProfile.Image = ImageLoader.LoadLocalCopy(destPath);
                         XtraMessageBox.Show("Profil fotoğrafı güncellendi ve kaydedildi!", "Bilgi", MessageBoxButtons.OK, MessageBoxIcon.Information);
                         pnlSettings.Visible = false;
                     }
@@ -355,6 +370,35 @@ namespace VibeMap.Forms
             }
         }
 
+        private void lblApiSettings_Click(object sender, EventArgs e)
+        {
+            pnlSettings.Visible = false;
+            using (var frm = new FrmApiSettings())
+            {
+                frm.ShowDialog();
+            }
+        }
+
+        private void lblExportPdfReport_Click(object sender, EventArgs e)
+        {
+            pnlSettings.Visible = false;
+            try
+            {
+                string savedPath = PdfReportService.ExportUserActivityReport(_username);
+                if (!string.IsNullOrEmpty(savedPath))
+                {
+                    if (XtraMessageBox.Show("PDF raporu oluşturuldu:\n" + savedPath + "\n\nŞimdi açmak ister misiniz?", "PDF Rapor", MessageBoxButtons.YesNo, MessageBoxIcon.Information) == DialogResult.Yes)
+                    {
+                        System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(savedPath) { UseShellExecute = true });
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                XtraMessageBox.Show("PDF oluşturulurken hata: " + ex.Message, "Hata", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            }
+        }
+
         private void picProfile_Click(object sender, EventArgs e)
         {
             if (picProfile.Image != null)
@@ -374,7 +418,6 @@ namespace VibeMap.Forms
         protected override void OnFormClosing(FormClosingEventArgs e)
         {
             base.OnFormClosing(e);
-            // Ensure the entire application exits when the Home form is closed
             Application.Exit();
         }
 

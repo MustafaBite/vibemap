@@ -10,7 +10,21 @@ namespace VibeMap.Forms
     public partial class FrmMood : XtraForm
     {
         private List<string> _selectedMoods = new List<string>();
-        public string UserMood => string.Join(", ", _selectedMoods);
+        public string SelectedCategory { get; set; }
+
+        public string UserMood
+        {
+            get
+            {
+                string chips = string.Join(", ", _selectedMoods);
+                string note = txtMoodNote != null ? txtMoodNote.Text.Trim() : string.Empty;
+                if (!string.IsNullOrWhiteSpace(chips) && !string.IsNullOrWhiteSpace(note))
+                    return chips + " | Not: " + note;
+                if (!string.IsNullOrWhiteSpace(note))
+                    return note;
+                return chips;
+            }
+        }
 
         private readonly string[] _allMoods = {
             "Mutlu / Keyifli",
@@ -23,8 +37,11 @@ namespace VibeMap.Forms
             "Öfkeli"
         };
 
-        public FrmMood()
+        public FrmMood() : this(null) { }
+
+        public FrmMood(string category)
         {
+            SelectedCategory = category;
             InitializeComponent();
             ThemeManager.ApplyGlobalBackground(this);
             this.Text = "VibeMap | Ruh Hali";
@@ -34,6 +51,10 @@ namespace VibeMap.Forms
             this.Resize += (s, e) => LayoutHelper.CenterControl(pnlCard);
             this.FormBorderStyle = FormBorderStyle.Sizable;
             this.MaximizeBox = true;
+
+            lblAiHint.Text = ConfigManager.HasAiKey
+                ? "🤖 Yapay zeka aktif: Notunuzu analiz edip en uygun öneriyi bulacak."
+                : "💡 İsterseniz kısa bir not yazın (API anahtarı Ayarlar > API Ayarları'ndan eklenebilir).";
         }
 
         private void ApplyCosmicBackground() { }
@@ -44,9 +65,9 @@ namespace VibeMap.Forms
             {
                 CheckButton btn = new CheckButton();
                 btn.Text = m;
-                btn.Size = new Size(110, 40);
-                btn.Padding = new Padding(5);
-                btn.Margin = new Padding(3);
+                btn.Size = new Size(132, 42);
+                btn.Padding = new Padding(4);
+                btn.Margin = new Padding(4);
                 btn.CheckedChanged += MoodButton_CheckedChanged;
                 btn.AllowFocus = false;
                 flowMoods.Controls.Add(btn);
@@ -62,7 +83,7 @@ namespace VibeMap.Forms
                 {
                     if (_selectedMoods.Count >= 3)
                     {
-                        btn.Checked = false; // Prevent selection
+                        btn.Checked = false;
                         XtraMessageBox.Show("En fazla 3 ruh hali seçebilirsiniz!", "Bilgi", MessageBoxButtons.OK, MessageBoxIcon.Information);
                         return;
                     }
@@ -77,9 +98,10 @@ namespace VibeMap.Forms
 
         private void btnContinue_Click(object sender, EventArgs e)
         {
-            if (_selectedMoods.Count == 0)
+            string note = txtMoodNote.Text.Trim();
+            if (_selectedMoods.Count == 0 && string.IsNullOrWhiteSpace(note))
             {
-                XtraMessageBox.Show("Lütfen en az bir ruh hali seçin.", "Uyarı", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                XtraMessageBox.Show("Lütfen en az bir ruh hali seçin veya kısa bir not yazın.", "Uyarı", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 return;
             }
 

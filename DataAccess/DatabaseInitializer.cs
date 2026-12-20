@@ -37,6 +37,20 @@ namespace VibeMap.DataAccess
                             Title TEXT NOT NULL,
                             Status TEXT NOT NULL,
                             Timestamp TEXT NOT NULL
+                          );
+                          CREATE TABLE IF NOT EXISTS AppSettings (
+                            SettingKey TEXT PRIMARY KEY,
+                            SettingValue TEXT
+                          );
+                          CREATE TABLE IF NOT EXISTS RecommendationHistory (
+                            Id INTEGER PRIMARY KEY AUTOINCREMENT,
+                            Username TEXT NOT NULL,
+                            Category TEXT NOT NULL,
+                            MoodInput TEXT,
+                            Title TEXT NOT NULL,
+                            SourcePlatform TEXT,
+                            ActionLink TEXT,
+                            Timestamp TEXT NOT NULL
                           );";
                         cmd.ExecuteNonQuery();
 
@@ -88,7 +102,7 @@ namespace VibeMap.DataAccess
 
         private static void SeedRecommendations(SQLiteConnection con)
         {
-            // Force re-seed if any English categories exist (e.g., "GAMES")
+            // Re-seed only when legacy English categories exist, catalog is empty, or MÜZİK category is missing
             bool needsReseed = false;
             using (var cmd = new SQLiteCommand("SELECT COUNT(*) FROM Recommendations WHERE Category = 'GAMES'", con))
             {
@@ -99,7 +113,15 @@ namespace VibeMap.DataAccess
             {
                 using (var cmd = new SQLiteCommand("SELECT COUNT(*) FROM Recommendations", con))
                 {
-                    if (Convert.ToInt32(cmd.ExecuteScalar()) >= 300) return;
+                    int totalCount = Convert.ToInt32(cmd.ExecuteScalar());
+                    if (totalCount > 0)
+                    {
+                        using (var cmdMusic = new SQLiteCommand("SELECT COUNT(*) FROM Recommendations WHERE Category = 'MÜZİK'", con))
+                        {
+                            if (Convert.ToInt32(cmdMusic.ExecuteScalar()) > 0)
+                                return; // Catalog is already up to date; do NOT wipe on every startup
+                        }
+                    }
                 }
             }
 
@@ -181,12 +203,12 @@ namespace VibeMap.DataAccess
                         ("Heyecanlı", "Tyler Rake", "Kiralık asker çocuk kurtarma operasyonu", @"Database\Posters\netflix_excited_poster_1767338957326.png", "https://www.netflix.com/title/80230399"),
                         ("Heyecanlı", "The Old Guard", "Ölümsüz savaşçıların aksiyonu", @"Database\Posters\netflix_excited_poster_1767338957326.png", "https://www.netflix.com/title/81038963"),
                         ("Heyecanlı", "Spiderhead", "Deneysel ilaçlarla kontrol edilen mahkumlar", @"Database\Posters\netflix_excited_poster_1767338957326.png", "https://www.netflix.com/title/80232926"),
-                        ("Heyecanlı", "The Mother", "Eski suikastçi kızını korur", @"Database\Posters\netflix_excited_poster_1767338957326.png", "https://www.netflix.com/title/81161626"),
+                        ("Heyecanlı", "The Mother", "Eski suikastçi kızını korur", @"Database\Posters\netflix_excited_poster_1767338957326.png", "https://www.netflix.com/search?q=The%20Mother"),
                         
                         // Mutlu / Keyifli (Happy)
                         ("Mutlu", "Glass Onion", "Gizemli ada cinayeti", @"Database\Posters\netflix_happy_poster_1767338974251.png", "https://www.netflix.com/title/81458416"),
                         ("Mutlu", "Murder Mystery", "Tatilde cinayet gizemi", @"Database\Posters\netflix_happy_poster_1767338974251.png", "https://www.netflix.com/title/80242619"),
-                        ("Mutlu", "Murder Mystery 2", "Paris'te yeni gizem", @"Database\Posters\netflix_happy_poster_1767338974251.png", "https://www.netflix.com/title/81161626"),
+                        ("Mutlu", "Murder Mystery 2", "Paris'te yeni gizem", @"Database\Posters\netflix_happy_poster_1767338974251.png", "https://www.netflix.com/search?q=Murder%20Mystery%202"),
                         ("Mutlu", "The Kissing Booth", "Gençlik romantik komedisi", @"Database\Posters\netflix_happy_poster_1767338974251.png", "https://www.netflix.com/title/81026700"),
                         ("Mutlu", "Always Be My Maybe", "Eski aşıklar yeniden buluşur", @"Database\Posters\netflix_happy_poster_1767338974251.png", "https://www.netflix.com/title/80202874"),
                         ("Mutlu", "To All the Boys I've Loved Before", "Gizli aşk mektupları ifşa olur", @"Database\Posters\netflix_happy_poster_1767338974251.png", "https://www.netflix.com/title/80203147"),
@@ -225,7 +247,7 @@ namespace VibeMap.DataAccess
                         ("Yorgun", "The Dig", "Sakin arkeoloji keşfi", @"Database\Posters\netflix_tired_poster_1767339023887.png", "https://www.netflix.com/title/81167887"),
                         
                         // Öfkeli (Angry)
-                        ("Öfkeli", "Luther: The Fallen Sun", "Dedektif intikam peşinde", @"Database\Posters\netflix_angry_poster_1767339043816.png", "https://www.netflix.com/title/81161626"),
+                        ("Öfkeli", "Luther: The Fallen Sun", "Dedektif intikam peşinde", @"Database\Posters\netflix_angry_poster_1767339043816.png", "https://www.netflix.com/search?q=Luther%20The%20Fallen%20Sun"),
                         ("Öfkeli", "The Harder They Fall", "Intikam Western", @"Database\Posters\netflix_angry_poster_1767339043816.png", "https://www.netflix.com/title/81041966"),
                         ("Öfkeli", "Rebel Ridge", "Yozlaşmış kasabada adalet", @"Database\Posters\netflix_angry_poster_1767339043816.png", "https://www.netflix.com/title/81098494"),
                         ("Öfkeli", "White Noise", "Toksik olay sonrası kaos", @"Database\Posters\netflix_angry_poster_1767339043816.png", "https://www.netflix.com/title/80985648"),
@@ -310,6 +332,65 @@ namespace VibeMap.DataAccess
                         ("Sıkılmış", "The Sandman", "Rüya lordu macerası", @"Database\Posters\netflix_bored_poster_1767339076586.png", "https://www.netflix.com/title/81150303"),
                         ("Sıkılmış", "Locke & Key", "Sihirli anahtarlar evi", @"Database\Posters\netflix_bored_poster_1767339076586.png", "https://www.netflix.com/title/80241239"),
                         ("Sıkılmış", "The Haunting of Hill House", "Hayaletli ev ailesi", @"Database\Posters\netflix_bored_poster_1767339076586.png", "https://www.netflix.com/title/80189221")
+                    });
+
+                    // --- MÜZİK (40 Gerçek Şarkı — 8 Ruh Haline Göre Spotify Bağlantılı) ---
+                    AddBatch(con, sql, "MÜZİK", new[] {
+                        // Mutlu
+                        ("Mutlu", "Happy - Pharrell Williams", "Pozitif enerjisiyle anında gülümseten pop klasiği.", @"Assets\hero_music.png", "https://open.spotify.com/search/Happy%20Pharrell%20Williams"),
+                        ("Mutlu", "Can't Stop the Feeling! - Justin Timberlake", "Ritminden duramayacağınız neşeli dans şarkısı.", @"Assets\hero_music.png", "https://open.spotify.com/search/Cant%20Stop%20the%20Feeling%20Justin%20Timberlake"),
+                        ("Mutlu", "Uptown Funk - Mark Ronson & Bruno Mars", "Funk ve pop enerjisini buluşturan hit parça.", @"Assets\hero_music.png", "https://open.spotify.com/search/Uptown%20Funk%20Bruno%20Mars"),
+                        ("Mutlu", "Yalan - Athena", "Enerjik ritmiyle modunuzu yükselten Türkçe rock klasiği.", @"Assets\hero_music.png", "https://open.spotify.com/search/Athena%20Yalan"),
+                        ("Mutlu", "Levitating - Dua Lipa", "Modern disko esintili keyifli bir pop şarkısı.", @"Assets\hero_music.png", "https://open.spotify.com/search/Levitating%20Dua%20Lipa"),
+
+                        // Heyecanlı
+                        ("Heyecanlı", "Blinding Lights - The Weeknd", "Hızlı synthwave ritmiyle adrenalin veren dünya hiti.", @"Assets\hero_music.png", "https://open.spotify.com/search/Blinding%20Lights%20The%20Weeknd"),
+                        ("Heyecanlı", "Believer - Imagine Dragons", "Güçlü davulları ve coşkulu nakaratıyla enerji patlaması.", @"Assets\hero_music.png", "https://open.spotify.com/search/Believer%20Imagine%20Dragons"),
+                        ("Heyecanlı", "Don't Stop Me Now - Queen", "Hareketli temposuyla motivasyonu zirveye taşıyan klasik.", @"Assets\hero_music.png", "https://open.spotify.com/search/Dont%20Stop%20Me%20Now%20Queen"),
+                        ("Heyecanlı", "Kuzu Kuzu - Tarkan", "Dans ettiren enerjik ritmiyle efsane Türkçe pop şarkısı.", @"Assets\hero_music.png", "https://open.spotify.com/search/Tarkan%20Kuzu%20Kuzu"),
+                        ("Heyecanlı", "Stronger - Kanye West", "Spor ve yüksek enerji anları için ideal ritim.", @"Assets\hero_music.png", "https://open.spotify.com/search/Stronger%20Kanye%20West"),
+
+                        // Üzgün
+                        ("Üzgün", "Someone Like You - Adele", "Duygusal piyano eşliğinde içten bir ballad.", @"Assets\hero_music.png", "https://open.spotify.com/search/Someone%20Like%20You%20Adele"),
+                        ("Üzgün", "Fix You - Coldplay", "Yavaş başlayıp umut veren dokunaklı bir şarkı.", @"Assets\hero_music.png", "https://open.spotify.com/search/Fix%20You%20Coldplay"),
+                        ("Üzgün", "Dönence - Barış Manço", "Derin sözleri ve atmosferiyle unutulmaz Türkçe eser.", @"Assets\hero_music.png", "https://open.spotify.com/search/Baris%20Manco%20Donence"),
+                        ("Üzgün", "The Night We Met - Lord Huron", "Hüzünlü ve nostaljik indie folk parçası.", @"Assets\hero_music.png", "https://open.spotify.com/search/The%20Night%20We%20Met%20Lord%20Huron"),
+                        ("Üzgün", "Söyle - Duman", "İçli gitar melodileriyle duygusal rock parçası.", @"Assets\hero_music.png", "https://open.spotify.com/search/Duman%20Soyle"),
+
+                        // Yorgun
+                        ("Yorgun", "Weightless - Marconi Union", "Zihni sakinleştirmek için tasarlanmış ambient parça.", @"Assets\hero_music.png", "https://open.spotify.com/search/Weightless%20Marconi%20Union"),
+                        ("Yorgun", "Sunset Lover - Petit Biscuit", "Yumuşak ve dinlendirici elektronik melodi.", @"Assets\hero_music.png", "https://open.spotify.com/search/Sunset%20Lover%20Petit%20Biscuit"),
+                        ("Yorgun", "River Flows in You - Yiruma", "Huzur veren sade ve zarif piyano eseri.", @"Assets\hero_music.png", "https://open.spotify.com/search/River%20Flows%20in%20You%20Yiruma"),
+                        ("Yorgun", "Holocene - Bon Iver", "Dingin gitar ve vokal eşliğinde sakinleştirici parça.", @"Assets\hero_music.png", "https://open.spotify.com/search/Holocene%20Bon%20Iver"),
+                        ("Yorgun", "Kafama Göre - Athena", "Hafif ve rahatlatıcı ritmiyle kafa dağıtan şarkı.", @"Assets\hero_music.png", "https://open.spotify.com/search/Kafama%20Gore%20Athena"),
+
+                        // Stresli
+                        ("Stresli", "Breathe Me - Sia", "Gerilimi yatıştıran duygusal ve sakinleştirici melodi.", @"Assets\hero_music.png", "https://open.spotify.com/search/Breathe%20Me%20Sia"),
+                        ("Stresli", "Clair de Lune - Claude Debussy", "Zihni yavaşlatıp rahatlatan klasik piyano başyapıtı.", @"Assets\hero_music.png", "https://open.spotify.com/search/Clair%20de%20Lune%20Debussy"),
+                        ("Stresli", "Spiegel im Spiegel - Arvo Pärt", "Derin sükunet veren minimalist klasik eser.", @"Assets\hero_music.png", "https://open.spotify.com/search/Spiegel%20im%20Spiegel%20Arvo%20Part"),
+                        ("Stresli", "Banana Pancakes - Jack Johnson", "Yumuşak akustik gitarıyla stres azaltan parça.", @"Assets\hero_music.png", "https://open.spotify.com/search/Banana%20Pancakes%20Jack%20Johnson"),
+                        ("Stresli", "Sadece - Kalben", "İçten ve sakin yorumuyla rahatlatıcı Türkçe şarkı.", @"Assets\hero_music.png", "https://open.spotify.com/search/Kalben%20Sadece"),
+
+                        // Öfkeli
+                        ("Öfkeli", "In the End - Linkin Park", "İçinizdeki gerilimi dışa vurmaya birebir nu-metal klasiği.", @"Assets\hero_music.png", "https://open.spotify.com/search/In%20the%20End%20Linkin%20Park"),
+                        ("Öfkeli", "Killing In The Name - Rage Against The Machine", "Yüksek enerji ve isyankar gitar riff'leri.", @"Assets\hero_music.png", "https://open.spotify.com/search/Killing%20in%20the%20Name%20RATM"),
+                        ("Öfkeli", "Master of Puppets - Metallica", "Hızlı temposuyla öfkeyi enerjiye çeviren metal efsanesi.", @"Assets\hero_music.png", "https://open.spotify.com/search/Master%20of%20Puppets%20Metallica"),
+                        ("Öfkeli", "Sabotage - Beastie Boys", "Sert gitarları ve enerjisiyle kafa boşaltan klasik.", @"Assets\hero_music.png", "https://open.spotify.com/search/Sabotage%20Beastie%20Boys"),
+                        ("Öfkeli", "Cambaz - mor ve ötesi", "Güçlü sözleri ve temposuyla Türkçe rock klasiği.", @"Assets\hero_music.png", "https://open.spotify.com/search/Mor%20ve%20Otesi%20Cambaz"),
+
+                        // Yalnız
+                        ("Yalnız", "Lonely Day - System Of A Down", "Yalnızlık hissini sade bir melodide yansıtan rock parçası.", @"Assets\hero_music.png", "https://open.spotify.com/search/Lonely%20Day%20System%20of%20a%20Down"),
+                        ("Yalnız", "Space Song - Beach House", "Rüyayı andıran dream-pop atmosferi.", @"Assets\hero_music.png", "https://open.spotify.com/search/Space%20Song%20Beach%20House"),
+                        ("Yalnız", "Apocalypse - Cigarettes After Sex", "Gece geç saatlere yakışan dingin ve melankolik şarkı.", @"Assets\hero_music.png", "https://open.spotify.com/search/Apocalypse%20Cigarettes%20After%20Sex"),
+                        ("Yalnız", "Yalnızlık Senfonisi - Teoman", "Kendi kendine eşlik edeceğin klasik Türkçe şarkı.", @"Assets\hero_music.png", "https://open.spotify.com/search/Teoman%20Yalnizlik%20Senfonisi"),
+                        ("Yalnız", "Slow Dancing in the Dark - Joji", "Duygusal ve atmosferik alternatif R&B parçası.", @"Assets\hero_music.png", "https://open.spotify.com/search/Slow%20Dancing%20in%20the%20Dark%20Joji"),
+
+                        // Sıkılmış
+                        ("Sıkılmış", "Take On Me - a-ha", "Canlı synth melodisiyle hemen havaya sokan 80'ler klasiği.", @"Assets\hero_music.png", "https://open.spotify.com/search/Take%20On%20Me%20a-ha"),
+                        ("Sıkılmış", "Midnight City - M83", "Parlak ve heyecan verici elektronik parça.", @"Assets\hero_music.png", "https://open.spotify.com/search/Midnight%20City%20M83"),
+                        ("Sıkılmış", "Feel Good Inc. - Gorillaz", "Farklı tarzı ve akılda kalıcı basıyla sıradanlıktan çıkarır.", @"Assets\hero_music.png", "https://open.spotify.com/search/Feel%20Good%20Inc%20Gorillaz"),
+                        ("Sıkılmış", "Harder, Better, Faster, Stronger - Daft Punk", "Yaratıcı ritmiyle enerjiyi tazeleyen elektronik klasik.", @"Assets\hero_music.png", "https://open.spotify.com/search/Daft%20Punk%20Harder%20Better%20Faster%20Stronger"),
+                        ("Sıkılmış", "Do I Wanna Know? - Arctic Monkeys", "Hipnotik gitar riff'iyle anında dikkat çeken indie rock.", @"Assets\hero_music.png", "https://open.spotify.com/search/Do%20I%20Wanna%20Know%20Arctic%20Monkeys")
                     });
 
                     transaction.Commit();

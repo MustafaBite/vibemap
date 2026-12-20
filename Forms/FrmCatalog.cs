@@ -1,11 +1,11 @@
 using System;
 using System.Collections.Generic;
 using System.Drawing;
+using System.Threading.Tasks;
 using System.Windows.Forms;
 using DevExpress.XtraEditors;
 using VibeMap.Utils;
 using VibeMap.Services;
-using VibeMap.DataAccess;
 using System.Data.SQLite;
 
 namespace VibeMap.Forms
@@ -13,14 +13,16 @@ namespace VibeMap.Forms
     public partial class FrmCatalog : XtraForm
     {
         private string _username;
+        private Dictionary<string, Image> _imageCache = new Dictionary<string, Image>(StringComparer.OrdinalIgnoreCase);
+        private HashSet<string> _loadingPaths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
         public FrmCatalog(string username)
         {
             InitializeComponent();
             _username = username;
-            
+
             ThemeManager.ApplyGlobalBackground(this);
-            ApplyCosmicBackground(); // Keep for grid specific logic
+            ApplyCosmicBackground();
             ThemeManager.ApplyTheme(this, ThemeManager.CurrentTheme);
             LoadData();
         }
@@ -35,13 +37,10 @@ namespace VibeMap.Forms
             gvCatalog.Appearance.GroupRow.ForeColor = Color.Orange;
         }
 
-        private Dictionary<string, Image> _imageCache = new Dictionary<string, Image>();
-
         private void LoadData()
         {
             var allRecs = RecommendationService.GetAllRecommendations();
             gridCatalog.DataSource = allRecs;
-            
             gvCatalog.CustomUnboundColumnData += GvCatalog_CustomUnboundColumnData;
         }
 
@@ -52,37 +51,29 @@ namespace VibeMap.Forms
                 var rec = e.Row as Recommendation;
                 if (rec == null || string.IsNullOrEmpty(rec.ImagePath)) return;
 
-                if (_imageCache.ContainsKey(rec.ImagePath))
+                Image cached;
+                if (_imageCache.TryGetValue(rec.ImagePath, out cached))
                 {
-                    e.Value = _imageCache[rec.ImagePath];
+                    e.Value = cached;
+                    return;
                 }
-                else
+
+                // Trigger non-blocking async download so the UI never freezes
+                if (_loadingPaths.Add(rec.ImagePath))
                 {
-                    // For a smooth experience, we'd do this async, but for a dev prototype, 
-                    // a simple cache + try/catch is usually enough to "WOW" the initial view.
-                    try
+                    string pathToLoad = rec.ImagePath;
+                    Task.Run(async () =>
                     {
-                        if (rec.ImagePath.StartsWith("http"))
+                        var img = await ImageLoader.LoadImageAsync(pathToLoad).ConfigureAwait(false);
+                        if (img != null && !this.IsDisposed && this.IsHandleCreated)
                         {
-                            using (var wc = new System.Net.WebClient())
+                            this.BeginInvoke(new Action(() =>
                             {
-                                byte[] data = wc.DownloadData(rec.ImagePath);
-                                using (var ms = new System.IO.MemoryStream(data))
-                                {
-                                    var img = Image.FromStream(ms);
-                                    _imageCache[rec.ImagePath] = img;
-                                    e.Value = img;
-                                }
-                            }
+                                _imageCache[pathToLoad] = img;
+                                gvCatalog.RefreshData();
+                            }));
                         }
-                        else if (System.IO.File.Exists(rec.ImagePath))
-                        {
-                            var img = Image.FromFile(rec.ImagePath);
-                            _imageCache[rec.ImagePath] = img;
-                            e.Value = img;
-                        }
-                    }
-                    catch { /* Fallback */ }
+                    });
                 }
             }
         }
@@ -94,8 +85,7 @@ namespace VibeMap.Forms
 
         private void gvCatalog_RowClick(object sender, DevExpress.XtraGrid.Views.Grid.RowClickEventArgs e)
         {
-            // If user clicks a data row (not a group row or button), show detailed view
-            if (e.HitInfo.InDataRow && !e.HitInfo.InRowCell) 
+            if (e.HitInfo.InDataRow && !e.HitInfo.InRowCell)
             {
                 ShowDetail(e.RowHandle);
             }
@@ -106,7 +96,7 @@ namespace VibeMap.Forms
             var rec = gvCatalog.GetRow(rowHandle) as Recommendation;
             if (rec != null)
             {
-                using (var frm = new FrmRecommendation(_username, rec.Category, rec.Title, rec.Description, rec.ImagePath, rec.ActionLink))
+                using (var frm = new FrmRecommendation(rec, _username))
                 {
                     frm.ShowDialog();
                 }
@@ -120,7 +110,7 @@ namespace VibeMap.Forms
 
             ContextMenuStrip menu = new ContextMenuStrip();
             menu.Items.Add("Daha Sonra'ya Ekle", null, (s, ev) => SaveAction(rec, "Daha Sonra"));
-            menu.Items.Add("Aktivite Geçmişine Ekle", null, (s, ev) => SaveAction(rec, "İzlenenler"));
+            menu.Items.Add("İzledim'e Ekle", null, (s, ev) => SaveAction(rec, "İzlenenler"));
             menu.Show(Cursor.Position);
         }
 
@@ -144,13 +134,11 @@ namespace VibeMap.Forms
                     con.Open();
                     using (var cmd = new SQLiteCommand(con))
                     {
-                        // Clean existing
                         cmd.CommandText = "DELETE FROM UserActions WHERE Username = @u AND Title = @t";
                         cmd.Parameters.AddWithValue("@u", _username);
                         cmd.Parameters.AddWithValue("@t", rec.Title);
                         cmd.ExecuteNonQuery();
 
-                        // Insert new
                         cmd.CommandText = "INSERT INTO UserActions (Username, Category, Title, Status, Timestamp) VALUES (@u, @c, @t, @s, @tm)";
                         cmd.Parameters.Clear();
                         cmd.Parameters.AddWithValue("@u", _username);

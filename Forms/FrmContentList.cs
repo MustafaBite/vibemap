@@ -68,6 +68,25 @@ namespace VibeMap.Forms
             this.Close();
         }
 
+        private void btnExportPdf_Click(object sender, EventArgs e)
+        {
+            try
+            {
+                string savedPath = VibeMap.Services.PdfReportService.ExportUserActivityReport(_username, _statusFilter, lblHeader.Text);
+                if (!string.IsNullOrEmpty(savedPath))
+                {
+                    if (XtraMessageBox.Show("PDF raporu oluşturuldu:\n" + savedPath + "\n\nŞimdi açmak ister misiniz?", "PDF Rapor", MessageBoxButtons.YesNo, MessageBoxIcon.Information) == DialogResult.Yes)
+                    {
+                        System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(savedPath) { UseShellExecute = true });
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                XtraMessageBox.Show("PDF oluşturulurken hata: " + ex.Message, "Hata", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            }
+        }
+
         private void btnDeleteRep_ButtonClick(object sender, DevExpress.XtraEditors.Controls.ButtonPressedEventArgs e)
         {
             var row = gvContents.GetFocusedDataRow();
@@ -108,7 +127,7 @@ namespace VibeMap.Forms
             // Create a context menu for target lists
             ContextMenuStrip menu = new ContextMenuStrip();
             menu.Items.Add("Daha Sonra Listesine Taşı", null, (s, ev) => MoveItem(id, "Daha Sonra"));
-            menu.Items.Add("Aktivite Geçmişine Taşı", null, (s, ev) => MoveItem(id, "İzlenenler"));
+            menu.Items.Add("İzledim Listesine Taşı", null, (s, ev) => MoveItem(id, "İzlenenler"));
             menu.Items.Add("Çöp'e Taşı", null, (s, ev) => MoveItem(id, "Çöp"));
 
             // Show menu at cursor position

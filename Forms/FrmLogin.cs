@@ -43,8 +43,6 @@ namespace VibeMap.Forms
                 return;
             }
 
-            string passwordHash = HashPassword(password);
-
             using (var con = DbConnection.GetUserConnection())
             {
                 con.Open();
@@ -67,7 +65,8 @@ namespace VibeMap.Forms
                         return;
                     }
 
-                    if (result.ToString() != passwordHash)
+                    bool needsUpgrade;
+                    if (!PasswordHelper.VerifyPassword(password, result.ToString(), out needsUpgrade))
                     {
                         XtraMessageBox.Show(
                             "Hatalı şifre.",
@@ -76,6 +75,18 @@ namespace VibeMap.Forms
                             MessageBoxIcon.Error
                         );
                         return;
+                    }
+
+                    // Upgrade legacy unsalted SHA-256 hash seamlessly to salted PBKDF2
+                    if (needsUpgrade)
+                    {
+                        using (var upgradeCmd = new SQLiteCommand(
+                            "UPDATE Users SET PasswordHash = @p WHERE Username = @u", con))
+                        {
+                            upgradeCmd.Parameters.AddWithValue("@p", PasswordHelper.HashPassword(password));
+                            upgradeCmd.Parameters.AddWithValue("@u", username);
+                            upgradeCmd.ExecuteNonQuery();
+                        }
                     }
                 }
             }

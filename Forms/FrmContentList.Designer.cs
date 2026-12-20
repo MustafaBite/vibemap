@@ -35,6 +35,7 @@ namespace VibeMap.Forms
             this.colDelete = new DevExpress.XtraGrid.Columns.GridColumn();
             this.btnDeleteRep = new DevExpress.XtraEditors.Repository.RepositoryItemButtonEdit();
             this.btnBack = new DevExpress.XtraEditors.SimpleButton();
+            this.btnExportPdf = new DevExpress.XtraEditors.SimpleButton();
             ((System.ComponentModel.ISupportInitialize)(this.gridContents)).BeginInit();
             ((System.ComponentModel.ISupportInitialize)(this.gvContents)).BeginInit();
             ((System.ComponentModel.ISupportInitialize)(this.btnMoveRep)).BeginInit();
@@ -151,11 +152,22 @@ namespace VibeMap.Forms
             this.btnBack.Text = "Geri";
             this.btnBack.Click += new System.EventHandler(this.btnBack_Click);
             // 
+            // btnExportPdf
+            // 
+            this.btnExportPdf.Anchor = ((System.Windows.Forms.AnchorStyles)(System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Right));
+            this.btnExportPdf.Location = new System.Drawing.Point(560, 20);
+            this.btnExportPdf.Name = "btnExportPdf";
+            this.btnExportPdf.Size = new System.Drawing.Size(120, 30);
+            this.btnExportPdf.TabIndex = 4;
+            this.btnExportPdf.Text = "PDF Rapor";
+            this.btnExportPdf.Click += new System.EventHandler(this.btnExportPdf_Click);
+            // 
             // FrmContentList
             // 
             this.AutoScaleDimensions = new System.Drawing.SizeF(8F, 16F);
             this.AutoScaleMode = System.Windows.Forms.AutoScaleMode.Font;
             this.ClientSize = new System.Drawing.Size(700, 600);
+            this.Controls.Add(this.btnExportPdf);
             this.Controls.Add(this.btnBack);
             this.Controls.Add(this.gridContents);
             this.Controls.Add(this.lblHeader);
@@ -182,6 +194,7 @@ namespace VibeMap.Forms
         private DevExpress.XtraGrid.Columns.GridColumn colDelete;
         private DevExpress.XtraEditors.Repository.RepositoryItemButtonEdit btnDeleteRep;
         private DevExpress.XtraEditors.SimpleButton btnBack;
+        private DevExpress.XtraEditors.SimpleButton btnExportPdf;
         private DevExpress.XtraEditors.LabelControl lblHeader;
     }
 }

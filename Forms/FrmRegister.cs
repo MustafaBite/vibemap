@@ -58,10 +58,10 @@ namespace VibeMap.Forms
                 return;
             }
 
-            if (pass1.Length != 8)
+            if (pass1.Length < 6)
             {
                 MessageBox.Show(
-                    "Şifre tam olarak 8 karakter olmalıdır.",
+                    "Şifre en az 6 karakter olmalıdır.",
                     "Uyarı",
                     MessageBoxButtons.OK,
                     MessageBoxIcon.Warning
@@ -69,10 +69,7 @@ namespace VibeMap.Forms
                 return;
             }
 
-
-
-
-            string passwordHash = HashPassword(pass1);
+            string passwordHash = PasswordHelper.HashPassword(pass1);
 
             using (var con = DbConnection.GetUserConnection())
             {

@@ -7,98 +7,176 @@ namespace VibeMap.Services
 {
     /// <summary>
     /// Smart Recommendation Engine - Local, offline mood analysis and genre matching system.
-    /// Uses keyword scoring, weighted matching, and mood-genre mapping tables.
+    /// Supports all 8 VibeMap moods and all 4 categories (FİLMLER, DİZİLER, OYUNLAR, MÜZİK).
     /// </summary>
     public static class SmartRecommendationEngine
     {
-        #region Keyword Scoring Tables
-
-        // Keyword weights for different mood dimensions
-        private static readonly Dictionary<string, MoodScores> KeywordScores = new Dictionary<string, MoodScores>(StringComparer.OrdinalIgnoreCase)
+        private static readonly string[] CanonicalMoods =
         {
-            // Mutlu / Keyifli - Happy/Pleasant
-            { "mutlu", new MoodScores { Happiness = 20, Energy = 5 } },
-            { "keyifli", new MoodScores { Happiness = 18, Calmness = 10 } },
-            
-            // Üzgün - Sad
-            { "üzgün", new MoodScores { Tension = 20, Darkness = 18, Happiness = -15 } },
-            
-            // Yorgun - Tired
-            { "yorgun", new MoodScores { Tension = 12, Energy = -20, Calmness = 15 } },
-            
-            // Stresli - Stressed
-            { "stresli", new MoodScores { Tension = 25, Darkness = 15, Energy = -5 } },
-            
-            // Yalnız - Lonely
-            { "yalnız", new MoodScores { Tension = 18, Darkness = 20, Happiness = -10 } },
-            
-            // Sıkılmış - Bored
-            { "sıkılmış", new MoodScores { Tension = 8, Energy = -10, Excitement = -15 } },
-            
-            // Heyecanlı - Excited
-            { "heyecanlı", new MoodScores { Energy = 20, Excitement = 25, Happiness = 12 } },
-            
-            // Öfkeli - Angry
-            { "öfkeli", new MoodScores { Tension = 28, Darkness = 22, Energy = 18 } }
+            "Mutlu", "Üzgün", "Yorgun", "Stresli", "Yalnız", "Sıkılmış", "Heyecanlı", "Öfkeli"
         };
 
-        #endregion
+        private static readonly Dictionary<string, Dictionary<string, double>> KeywordWeights =
+            new Dictionary<string, Dictionary<string, double>>(StringComparer.OrdinalIgnoreCase)
+            {
+                // Mutlu / Keyifli
+                { "mutlu", new Dictionary<string, double> { { "Mutlu", 30 } } },
+                { "keyifli", new Dictionary<string, double> { { "Mutlu", 28 } } },
+                { "harika", new Dictionary<string, double> { { "Mutlu", 22 }, { "Heyecanlı", 12 } } },
+                { "güzel", new Dictionary<string, double> { { "Mutlu", 18 } } },
+                { "neşeli", new Dictionary<string, double> { { "Mutlu", 26 } } },
+                { "huzurlu", new Dictionary<string, double> { { "Mutlu", 16 }, { "Yorgun", 10 } } },
+                { "sakin", new Dictionary<string, double> { { "Yorgun", 18 }, { "Mutlu", 10 } } },
+                { "iyi", new Dictionary<string, double> { { "Mutlu", 14 } } },
 
-        #region Mood-to-Genre Mapping
+                // Heyecanlı / Enerjik
+                { "heyecanlı", new Dictionary<string, double> { { "Heyecanlı", 30 } } },
+                { "heyecan", new Dictionary<string, double> { { "Heyecanlı", 26 } } },
+                { "enerjik", new Dictionary<string, double> { { "Heyecanlı", 28 }, { "Mutlu", 10 } } },
+                { "motive", new Dictionary<string, double> { { "Heyecanlı", 24 }, { "Mutlu", 10 } } },
+                { "coşkulu", new Dictionary<string, double> { { "Heyecanlı", 28 }, { "Mutlu", 12 } } },
+                { "aksiyon", new Dictionary<string, double> { { "Heyecanlı", 22 } } },
 
-        // Genre recommendations based on mood profile
-        private static readonly Dictionary<string, GenreMapping> GenreMappings = new Dictionary<string, GenreMapping>
-        {
-            // MOVIES
-            { "FİLMLER_Happy", new GenreMapping { RequiredMood = "Happy", Genres = new[] { "Komedi", "Romantik Komedi", "Aile", "Animasyon", "Macera" } } },
-            { "FİLMLER_Energetic", new GenreMapping { RequiredMood = "Energetic", Genres = new[] { "Aksiyon", "Macera", "Bilim Kurgu", "Süper Kahraman", "Gerilim" } } },
-            { "FİLMLER_Calm", new GenreMapping { RequiredMood = "Calm", Genres = new[] { "Drama", "Romantik", "Belgesel", "Fantastik Drama", "Sanat Filmi" } } },
-            { "FİLMLER_Tense", new GenreMapping { RequiredMood = "Tense", Genres = new[] { "Gerilim", "Psikolojik Gerilim", "Korku", "Drama", "Gizem" } } },
-            { "FİLMLER_Dark", new GenreMapping { RequiredMood = "Dark", Genres = new[] { "Korku", "Psikolojik Gerilim", "Noir", "Drama", "Distopya" } } },
-            
-            // SERIES
-            { "DİZİLER_Happy", new GenreMapping { RequiredMood = "Happy", Genres = new[] { "Komedi", "Sitcom", "Romantik Komedi", "Aile", "Hafif Drama" } } },
-            { "DİZİLER_Energetic", new GenreMapping { RequiredMood = "Energetic", Genres = new[] { "Aksiyon", "Macera", "Bilim Kurgu", "Fantastik", "Gerilim" } } },
-            { "DİZİLER_Calm", new GenreMapping { RequiredMood = "Calm", Genres = new[] { "Drama", "Romantik", "Belgesel", "Slice of Life", "Doğa" } } },
-            { "DİZİLER_Tense", new GenreMapping { RequiredMood = "Tense", Genres = new[] { "Gerilim", "Suç", "Gizem", "Drama", "Psikolojik" } } },
-            { "DİZİLER_Dark", new GenreMapping { RequiredMood = "Dark", Genres = new[] { "Korku", "Psikolojik", "Noir", "Suç", "Distopya" } } },
-            
-            // GAMES
-            { "OYUNLAR_Happy", new GenreMapping { RequiredMood = "Happy", Genres = new[] { "Platform", "Parti Oyunu", "Simülasyon", "Casual", "Multiplayer" } } },
-            { "OYUNLAR_Energetic", new GenreMapping { RequiredMood = "Energetic", Genres = new[] { "Aksiyon", "FPS", "Yarış", "Dövüş", "Battle Royale" } } },
-            { "OYUNLAR_Calm", new GenreMapping { RequiredMood = "Calm", Genres = new[] { "Puzzle", "Strateji", "Simülasyon", "Indie", "Hikaye Odaklı" } } },
-            { "OYUNLAR_Tense", new GenreMapping { RequiredMood = "Tense", Genres = new[] { "Survival", "Korku", "Gerilim", "Stealth", "RPG" } } },
-            { "OYUNLAR_Dark", new GenreMapping { RequiredMood = "Dark", Genres = new[] { "Korku", "Psikolojik Korku", "Survival Horror", "Dark Fantasy", "Souls-like" } } }
-        };
+                // Üzgün
+                { "üzgün", new Dictionary<string, double> { { "Üzgün", 30 } } },
+                { "hüzünlü", new Dictionary<string, double> { { "Üzgün", 28 } } },
+                { "hüzün", new Dictionary<string, double> { { "Üzgün", 24 } } },
+                { "ağlamak", new Dictionary<string, double> { { "Üzgün", 25 } } },
+                { "kötü", new Dictionary<string, double> { { "Üzgün", 18 }, { "Stresli", 10 } } },
+                { "kırgın", new Dictionary<string, double> { { "Üzgün", 24 }, { "Yalnız", 12 } } },
+                { "mutsuz", new Dictionary<string, double> { { "Üzgün", 26 } } },
 
-        #endregion
+                // Yorgun
+                { "yorgun", new Dictionary<string, double> { { "Yorgun", 30 } } },
+                { "bitkin", new Dictionary<string, double> { { "Yorgun", 28 } } },
+                { "uykulu", new Dictionary<string, double> { { "Yorgun", 26 } } },
+                { "tükenmiş", new Dictionary<string, double> { { "Yorgun", 24 }, { "Stresli", 14 } } },
+                { "dinlenmek", new Dictionary<string, double> { { "Yorgun", 22 } } },
 
-        #region Public API
+                // Stresli
+                { "stresli", new Dictionary<string, double> { { "Stresli", 30 } } },
+                { "stres", new Dictionary<string, double> { { "Stresli", 28 } } },
+                { "gergin", new Dictionary<string, double> { { "Stresli", 26 } } },
+                { "kaygılı", new Dictionary<string, double> { { "Stresli", 26 } } },
+                { "endişeli", new Dictionary<string, double> { { "Stresli", 24 } } },
+                { "bunalmış", new Dictionary<string, double> { { "Stresli", 25 }, { "Yorgun", 10 } } },
+                { "panik", new Dictionary<string, double> { { "Stresli", 28 } } },
+                { "sınav", new Dictionary<string, double> { { "Stresli", 18 } } },
 
-        /// <summary>
-        /// Analyzes user mood text and returns structured mood analysis with genre recommendations.
-        /// Pure local logic - no external API calls.
-        /// </summary>
-        /// <param name="userMoodText">Free-text mood description from user (can include emojis)</param>
-        /// <param name="category">Content category (OYUNLAR, DİZİLER, FİLMLER)</param>
-        /// <returns>Structured mood analysis result</returns>
+                // Yalnız
+                { "yalnız", new Dictionary<string, double> { { "Yalnız", 30 } } },
+                { "tek", new Dictionary<string, double> { { "Yalnız", 14 } } },
+                { "özledim", new Dictionary<string, double> { { "Yalnız", 24 }, { "Üzgün", 12 } } },
+                { "özlem", new Dictionary<string, double> { { "Yalnız", 22 }, { "Üzgün", 12 } } },
+                { "sessiz", new Dictionary<string, double> { { "Yalnız", 14 }, { "Yorgun", 10 } } },
+
+                // Sıkılmış
+                { "sıkılmış", new Dictionary<string, double> { { "Sıkılmış", 30 } } },
+                { "sıkıldım", new Dictionary<string, double> { { "Sıkılmış", 30 } } },
+                { "sıkkın", new Dictionary<string, double> { { "Sıkılmış", 24 } } },
+                { "bunaldım", new Dictionary<string, double> { { "Sıkılmış", 20 }, { "Stresli", 14 } } },
+                { "boşluk", new Dictionary<string, double> { { "Sıkılmış", 18 }, { "Yalnız", 14 } } },
+                { "monoton", new Dictionary<string, double> { { "Sıkılmış", 25 } } },
+
+                // Öfkeli
+                { "öfkeli", new Dictionary<string, double> { { "Öfkeli", 30 } } },
+                { "sinirli", new Dictionary<string, double> { { "Öfkeli", 28 } } },
+                { "kızgın", new Dictionary<string, double> { { "Öfkeli", 28 } } },
+                { "sinir", new Dictionary<string, double> { { "Öfkeli", 24 } } },
+                { "gıcık", new Dictionary<string, double> { { "Öfkeli", 18 } } },
+                { "nefret", new Dictionary<string, double> { { "Öfkeli", 22 } } }
+            };
+
+        private static readonly Dictionary<string, string[]> GenreMappings =
+            new Dictionary<string, string[]>(StringComparer.OrdinalIgnoreCase)
+            {
+                // FİLMLER
+                { "FİLMLER_Mutlu", new[] { "Komedi", "Romantik Komedi", "Aile", "Animasyon", "Gizem" } },
+                { "FİLMLER_Heyecanlı", new[] { "Aksiyon", "Macera", "Bilim Kurgu", "Gerilim" } },
+                { "FİLMLER_Stresli", new[] { "Gerilim", "Psikolojik Gerilim", "Gizem", "Bilim Kurgu" } },
+                { "FİLMLER_Üzgün", new[] { "Drama", "Biyografi", "Savaş", "Sanat Filmi" } },
+                { "FİLMLER_Yorgun", new[] { "Hafif Drama", "Sakin Macera", "Aile", "Animasyon" } },
+                { "FİLMLER_Öfkeli", new[] { "Aksiyon", "İntikam", "Suç", "Western" } },
+                { "FİLMLER_Yalnız", new[] { "Drama", "Gizem", "Romantik" } },
+                { "FİLMLER_Sıkılmış", new[] { "Macera", "Gizem", "Animasyon", "Bilim Kurgu" } },
+
+                // DİZİLER
+                { "DİZİLER_Mutlu", new[] { "Komedi", "Sitcom", "Romantik Komedi", "Reality" } },
+                { "DİZİLER_Heyecanlı", new[] { "Aksiyon", "Macera", "Bilim Kurgu", "Fantastik" } },
+                { "DİZİLER_Stresli", new[] { "Suç", "Gerilim", "Gizem", "Psikolojik" } },
+                { "DİZİLER_Üzgün", new[] { "Drama", "Mini Dizi", "Kara Komedi" } },
+                { "DİZİLER_Yorgun", new[] { "Animasyon", "Belgesel", "Hafif Drama" } },
+                { "DİZİLER_Öfkeli", new[] { "Aksiyon", "Suç", "Gerilim" } },
+                { "DİZİLER_Yalnız", new[] { "Bilim Kurgu", "Drama", "Gizem" } },
+                { "DİZİLER_Sıkılmış", new[] { "Antoloji", "Bilim Kurgu", "Fantastik", "Korku" } },
+
+                // OYUNLAR
+                { "OYUNLAR_Mutlu", new[] { "Simülasyon", "Platform", "Casual", "Strateji" } },
+                { "OYUNLAR_Heyecanlı", new[] { "Aksiyon", "FPS", "RPG", "Yarış" } },
+                { "OYUNLAR_Stresli", new[] { "Hayatta Kalma", "Korku", "Taktik", "Souls-like" } },
+                { "OYUNLAR_Üzgün", new[] { "Hikaye Odaklı", "Indie", "Macera" } },
+                { "OYUNLAR_Yorgun", new[] { "Rahatlatıcı", "Simülasyon", "Puzzle", "Casual" } },
+                { "OYUNLAR_Öfkeli", new[] { "Aksiyon", "FPS", "Dövüş", "Hack and Slash" } },
+                { "OYUNLAR_Yalnız", new[] { "Hikaye Odaklı", "Keşif", "RPG", "Indie" } },
+                { "OYUNLAR_Sıkılmış", new[] { "Roguelike", "Açık Dünya", "Çok Oyunculu", "Strateji" } },
+
+                // MÜZİK
+                { "MÜZİK_Mutlu", new[] { "Pop", "Indie Pop", "Funk", "Dance" } },
+                { "MÜZİK_Heyecanlı", new[] { "Elektronik", "Hip-Hop", "Rock", "Pop" } },
+                { "MÜZİK_Stresli", new[] { "Lo-Fi", "Ambient", "Klasik", "Acoustic" } },
+                { "MÜZİK_Üzgün", new[] { "Ballad", "Indie", "R&B", "Soft Rock" } },
+                { "MÜZİK_Yorgun", new[] { "Lo-Fi", "Chill", "Jazz", "Ambient" } },
+                { "MÜZİK_Öfkeli", new[] { "Metal", "Hard Rock", "Rap", "Punk" } },
+                { "MÜZİK_Yalnız", new[] { "Indie Folk", "Alternatif", "Piano", "R&B" } },
+                { "MÜZİK_Sıkılmış", new[] { "Synthwave", "Elektronik", "Alternatif Rock", "Disco" } }
+            };
+
         public static MoodAnalysisResult AnalyzeMood(string userMoodText, string category)
         {
             if (string.IsNullOrWhiteSpace(userMoodText))
             {
-                return GetDefaultMoodResult();
+                return GetDefaultMoodResult(category);
             }
 
-            // Step 1: Extract and score keywords
-            var moodScores = CalculateMoodScores(userMoodText);
+            var scores = new Dictionary<string, double>(StringComparer.OrdinalIgnoreCase);
+            foreach (var m in CanonicalMoods)
+                scores[m] = 0;
 
-            // Step 2: Detect primary mood dimensions
-            var primaryMoods = DetectPrimaryMoods(moodScores);
+            string normalized = userMoodText.ToLower(new System.Globalization.CultureInfo("tr-TR"));
+            string[] tokens = normalized.Split(
+                new[] { ' ', ',', '.', '!', '?', '/', '\\', '-', '_', ';', ':', '\n', '\r', '\t' },
+                StringSplitOptions.RemoveEmptyEntries);
 
-            // Step 3: Determine energy level
-            string energyLevel = DetermineEnergyLevel(moodScores);
+            foreach (var token in tokens)
+            {
+                Dictionary<string, double> direct;
+                if (KeywordWeights.TryGetValue(token, out direct))
+                {
+                    AddScores(scores, direct, 1.0);
+                    continue;
+                }
 
-            // Step 4: Map to genres based on category and mood
+                foreach (var kvp in KeywordWeights)
+                {
+                    if (token.Length >= 3 && kvp.Key.Length >= 3 &&
+                        (token.Contains(kvp.Key) || kvp.Key.Contains(token)))
+                    {
+                        AddScores(scores, kvp.Value, 0.65);
+                    }
+                }
+            }
+
+            var primaryMoods = scores
+                .Where(kv => kv.Value > 0)
+                .OrderByDescending(kv => kv.Value)
+                .Take(3)
+                .Select(kv => kv.Key)
+                .ToList();
+
+            if (primaryMoods.Count == 0)
+                primaryMoods.Add("Mutlu");
+
+            string energyLevel = DetermineEnergyLevel(primaryMoods);
             var genres = MapMoodsToGenres(primaryMoods, category);
 
             return new MoodAnalysisResult
@@ -109,186 +187,62 @@ namespace VibeMap.Services
             };
         }
 
-        #endregion
-
-        #region Private Helper Methods
-
-        /// <summary>
-        /// Calculates weighted mood scores from user input text.
-        /// </summary>
-        private static MoodScores CalculateMoodScores(string text)
+        private static void AddScores(
+            Dictionary<string, double> total,
+            Dictionary<string, double> add,
+            double multiplier)
         {
-            var totalScores = new MoodScores();
-            var words = text.ToLower().Split(new[] { ' ', ',', '.', '!', '?', '\n', '\r' }, StringSplitOptions.RemoveEmptyEntries);
-
-            foreach (var word in words)
+            foreach (var kv in add)
             {
-                // Direct keyword match
-                if (KeywordScores.TryGetValue(word, out var scores))
-                {
-                    totalScores.Add(scores);
-                    continue;
-                }
-
-                // Partial match (for composite words or emojis within text)
-                foreach (var kvp in KeywordScores)
-                {
-                    if (word.Contains(kvp.Key) || kvp.Key.Contains(word))
-                    {
-                        totalScores.Add(kvp.Value, 0.7); // Reduced weight for partial matches
-                    }
-                }
+                if (!total.ContainsKey(kv.Key)) total[kv.Key] = 0;
+                total[kv.Key] += kv.Value * multiplier;
             }
-
-            return totalScores;
         }
 
-        /// <summary>
-        /// Detects the dominant mood dimensions from calculated scores.
-        /// </summary>
-        private static List<string> DetectPrimaryMoods(MoodScores scores)
+        private static string DetermineEnergyLevel(List<string> moods)
         {
-            var moods = new List<string>();
-
-            // Threshold-based detection with weighted priority
-            if (scores.Happiness > 15) moods.Add("Mutlu");
-            if (scores.Energy > 15) moods.Add("Enerjik");
-            if (scores.Calmness > 20) moods.Add("Sakin");
-            if (scores.Tension > 15) moods.Add("Gergin");
-            if (scores.Darkness > 15) moods.Add("Karanlık");
-            if (scores.Excitement > 15) moods.Add("Heyecanlı");
-            if (scores.Focus > 18) moods.Add("Odaklı");
-
-            // Fallback: if no strong mood detected, pick highest score
-            if (moods.Count == 0)
-            {
-                var max = Math.Max(scores.Happiness, Math.Max(scores.Energy, Math.Max(scores.Calmness, scores.Tension)));
-                if (max == scores.Happiness) moods.Add("Mutlu");
-                else if (max == scores.Energy) moods.Add("Enerjik");
-                else if (max == scores.Calmness) moods.Add("Sakin");
-                else moods.Add("Gergin");
-            }
-
-            return moods;
-        }
-
-        /// <summary>
-        /// Determines energy level based on mood scores.
-        /// </summary>
-        private static string DetermineEnergyLevel(MoodScores scores)
-        {
-            double energyScore = scores.Energy + scores.Excitement - (scores.Calmness * 0.5) - (scores.Darkness * 0.3);
-
-            if (energyScore > 20) return "high";
-            if (energyScore < 5) return "low";
+            if (moods.Contains("Heyecanlı") || moods.Contains("Öfkeli"))
+                return "high";
+            if (moods.Contains("Yorgun") || moods.Contains("Üzgün") || moods.Contains("Yalnız"))
+                return "low";
             return "medium";
         }
 
-        /// <summary>
-        /// Maps detected moods to appropriate content genres.
-        /// </summary>
         private static List<string> MapMoodsToGenres(List<string> primaryMoods, string category)
         {
-            var genres = new HashSet<string>();
-
+            var genres = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             foreach (var mood in primaryMoods)
             {
-                // Try to map mood to genre
-                string key = $"{category}_{GetMoodCategory(mood)}";
-                if (GenreMappings.TryGetValue(key, out var mapping))
+                string key = $"{category}_{mood}";
+                string[] mapped;
+                if (GenreMappings.TryGetValue(key, out mapped))
                 {
-                    foreach (var genre in mapping.Genres)
-                    {
-                        genres.Add(genre);
-                    }
+                    foreach (var g in mapped)
+                        genres.Add(g);
                 }
             }
 
-            // Fallback to default category genres
             if (genres.Count == 0)
             {
-                string fallbackKey = $"{category}_Happy";
-                if (GenreMappings.TryGetValue(fallbackKey, out var fallbackMapping))
+                string[] fallback;
+                if (GenreMappings.TryGetValue($"{category}_Mutlu", out fallback))
                 {
-                    foreach (var genre in fallbackMapping.Genres)
-                    {
-                        genres.Add(genre);
-                    }
+                    foreach (var g in fallback)
+                        genres.Add(g);
                 }
             }
 
             return genres.ToList();
         }
 
-        /// <summary>
-        /// Maps Turkish mood tags to English mood categories for genre mapping.
-        /// </summary>
-        private static string GetMoodCategory(string mood)
-        {
-            switch (mood)
-            {
-                case "Mutlu": return "Happy";
-                case "Enerjik": return "Energetic";
-                case "Heyecanlı": return "Energetic";
-                case "Sakin": return "Calm";
-                case "Gergin": return "Tense";
-                case "Karanlık": return "Dark";
-                case "Odaklı": return "Calm";
-                default: return "Happy";
-            }
-        }
-
-        /// <summary>
-        /// Returns a default mood result for edge cases.
-        /// </summary>
-        private static MoodAnalysisResult GetDefaultMoodResult()
+        private static MoodAnalysisResult GetDefaultMoodResult(string category)
         {
             return new MoodAnalysisResult
             {
                 Mood = new List<string> { "Mutlu" },
                 EnergyLevel = "medium",
-                PreferredGenres = new List<string> { "Komedi", "Drama", "Aksiyon" }
+                PreferredGenres = MapMoodsToGenres(new List<string> { "Mutlu" }, category)
             };
         }
-
-        #endregion
-
-        #region Helper Classes
-
-        /// <summary>
-        /// Represents multi-dimensional mood scores.
-        /// </summary>
-        private class MoodScores
-        {
-            public double Happiness { get; set; }
-            public double Energy { get; set; }
-            public double Tension { get; set; }
-            public double Darkness { get; set; }
-            public double Calmness { get; set; }
-            public double Excitement { get; set; }
-            public double Focus { get; set; }
-
-            public void Add(MoodScores other, double weight = 1.0)
-            {
-                Happiness += other.Happiness * weight;
-                Energy += other.Energy * weight;
-                Tension += other.Tension * weight;
-                Darkness += other.Darkness * weight;
-                Calmness += other.Calmness * weight;
-                Excitement += other.Excitement * weight;
-                Focus += other.Focus * weight;
-            }
-        }
-
-        /// <summary>
-        /// Maps mood to genres for a specific category.
-        /// </summary>
-        private class GenreMapping
-        {
-            public string RequiredMood { get; set; }
-            public string[] Genres { get; set; }
-        }
-
-        #endregion
     }
 }

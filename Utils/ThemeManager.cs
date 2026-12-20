@@ -127,11 +127,15 @@ namespace VibeMap.Utils
         {
             try
             {
-                string bgPath = @"C:\Users\MSİ\.gemini\antigravity\brain\703709a7-ea6d-4f33-b648-39208d596c61\dark_blue_cosmic_texture_png_1767212904117.png";
+                string bgPath = System.IO.Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Assets", "cosmic_bg.png");
                 if (System.IO.File.Exists(bgPath))
                 {
-                    form.BackgroundImage = Image.FromFile(bgPath);
+                    form.BackgroundImage = ImageLoader.LoadLocalCopy(bgPath);
                     form.BackgroundImageLayout = ImageLayout.Stretch;
+                }
+                else
+                {
+                    form.BackColor = CurrentTheme == ThemeMode.Dark ? DarkBg : LightBg;
                 }
             }
             catch { /* Fallback to default theme colors */ }

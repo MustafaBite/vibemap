@@ -32,15 +32,19 @@ namespace VibeMap.Forms
             this.pnlSettings = new DevExpress.XtraEditors.PanelControl();
             this.lblChangePicture = new DevExpress.XtraEditors.LabelControl();
             this.lblChangeName = new DevExpress.XtraEditors.LabelControl();
+            this.lblApiSettings = new DevExpress.XtraEditors.LabelControl();
+            this.lblExportPdfReport = new DevExpress.XtraEditors.LabelControl();
             this.pnlMagnified = new DevExpress.XtraEditors.PanelControl();
             this.picLargeProfile = new DevExpress.XtraEditors.PictureEdit();
             this.pnlCategories = new DevExpress.XtraEditors.PanelControl();
             this.btnSelectMovies = new DevExpress.XtraEditors.SimpleButton();
             this.btnSelectSeries = new DevExpress.XtraEditors.SimpleButton();
             this.btnSelectGames = new DevExpress.XtraEditors.SimpleButton();
+            this.btnSelectMusic = new DevExpress.XtraEditors.SimpleButton();
             this.chkMovies = new DevExpress.XtraEditors.CheckEdit();
             this.chkSeries = new DevExpress.XtraEditors.CheckEdit();
             this.chkGames = new DevExpress.XtraEditors.CheckEdit();
+            this.chkMusic = new DevExpress.XtraEditors.CheckEdit();
             this.picHeroMain = new DevExpress.XtraEditors.PictureEdit();
             this.btnMainSelect = new DevExpress.XtraEditors.SimpleButton();
             this.picRobot = new DevExpress.XtraEditors.PictureEdit();
@@ -60,6 +64,7 @@ namespace VibeMap.Forms
             ((System.ComponentModel.ISupportInitialize)(this.chkMovies.Properties)).BeginInit();
             ((System.ComponentModel.ISupportInitialize)(this.chkSeries.Properties)).BeginInit();
             ((System.ComponentModel.ISupportInitialize)(this.chkGames.Properties)).BeginInit();
+            ((System.ComponentModel.ISupportInitialize)(this.chkMusic.Properties)).BeginInit();
             ((System.ComponentModel.ISupportInitialize)(this.picHeroMain.Properties)).BeginInit();
             ((System.ComponentModel.ISupportInitialize)(this.picRobot.Properties)).BeginInit();
             this.SuspendLayout();
@@ -122,7 +127,7 @@ namespace VibeMap.Forms
             this.lblNavWatched.Name = "lblNavWatched";
             this.lblNavWatched.Size = new System.Drawing.Size(131, 23);
             this.lblNavWatched.TabIndex = 2;
-            this.lblNavWatched.Text = "Aktivite Geçmişi";
+            this.lblNavWatched.Text = "İzledim";
             this.lblNavWatched.Click += new System.EventHandler(this.lblNavList_Click);
             // 
             // pnlProfile
@@ -191,11 +196,13 @@ namespace VibeMap.Forms
             // 
             // pnlSettings
             // 
+            this.pnlSettings.Controls.Add(this.lblExportPdfReport);
+            this.pnlSettings.Controls.Add(this.lblApiSettings);
             this.pnlSettings.Controls.Add(this.lblChangePicture);
             this.pnlSettings.Controls.Add(this.lblChangeName);
             this.pnlSettings.Location = new System.Drawing.Point(820, 85);
             this.pnlSettings.Name = "pnlSettings";
-            this.pnlSettings.Size = new System.Drawing.Size(160, 70);
+            this.pnlSettings.Size = new System.Drawing.Size(185, 130);
             this.pnlSettings.TabIndex = 4;
             this.pnlSettings.Visible = false;
             // 
@@ -223,6 +230,30 @@ namespace VibeMap.Forms
             this.lblChangeName.Text = "İsmi Değiştir";
             this.lblChangeName.Click += new System.EventHandler(this.lblChangeName_Click);
             // 
+            // lblApiSettings
+            // 
+            this.lblApiSettings.Appearance.Font = new System.Drawing.Font("Segoe UI", 9F, System.Drawing.FontStyle.Underline);
+            this.lblApiSettings.Appearance.Options.UseFont = true;
+            this.lblApiSettings.Cursor = System.Windows.Forms.Cursors.Hand;
+            this.lblApiSettings.Location = new System.Drawing.Point(10, 70);
+            this.lblApiSettings.Name = "lblApiSettings";
+            this.lblApiSettings.Size = new System.Drawing.Size(130, 20);
+            this.lblApiSettings.TabIndex = 2;
+            this.lblApiSettings.Text = "API Ayarları (AI/Spotify)";
+            this.lblApiSettings.Click += new System.EventHandler(this.lblApiSettings_Click);
+            // 
+            // lblExportPdfReport
+            // 
+            this.lblExportPdfReport.Appearance.Font = new System.Drawing.Font("Segoe UI", 9F, System.Drawing.FontStyle.Underline);
+            this.lblExportPdfReport.Appearance.Options.UseFont = true;
+            this.lblExportPdfReport.Cursor = System.Windows.Forms.Cursors.Hand;
+            this.lblExportPdfReport.Location = new System.Drawing.Point(10, 100);
+            this.lblExportPdfReport.Name = "lblExportPdfReport";
+            this.lblExportPdfReport.Size = new System.Drawing.Size(120, 20);
+            this.lblExportPdfReport.TabIndex = 3;
+            this.lblExportPdfReport.Text = "PDF Rapor Al";
+            this.lblExportPdfReport.Click += new System.EventHandler(this.lblExportPdfReport_Click);
+            // 
             // pnlMagnified
             // 
             this.pnlMagnified.Controls.Add(this.picLargeProfile);
@@ -246,24 +277,38 @@ namespace VibeMap.Forms
             // 
             // pnlCategories
             // 
+            this.pnlCategories.Controls.Add(this.btnSelectMusic);
             this.pnlCategories.Controls.Add(this.btnSelectMovies);
             this.pnlCategories.Controls.Add(this.btnSelectSeries);
             this.pnlCategories.Controls.Add(this.btnSelectGames);
+            this.pnlCategories.Controls.Add(this.chkMusic);
             this.pnlCategories.Controls.Add(this.chkMovies);
             this.pnlCategories.Controls.Add(this.chkSeries);
             this.pnlCategories.Controls.Add(this.chkGames);
-            this.pnlCategories.Location = new System.Drawing.Point(198, 100);
+            this.pnlCategories.Location = new System.Drawing.Point(130, 100);
             this.pnlCategories.Name = "pnlCategories";
-            this.pnlCategories.Size = new System.Drawing.Size(600, 130);
+            this.pnlCategories.Size = new System.Drawing.Size(760, 130);
             this.pnlCategories.TabIndex = 2;
+            // 
+            // btnSelectMusic
+            // 
+            this.btnSelectMusic.Appearance.Font = new System.Drawing.Font("Segoe UI", 10F, System.Drawing.FontStyle.Bold);
+            this.btnSelectMusic.Appearance.Options.UseFont = true;
+            this.btnSelectMusic.Location = new System.Drawing.Point(585, 70);
+            this.btnSelectMusic.Name = "btnSelectMusic";
+            this.btnSelectMusic.Size = new System.Drawing.Size(150, 40);
+            this.btnSelectMusic.TabIndex = 7;
+            this.btnSelectMusic.Text = "SEÇ";
+            this.btnSelectMusic.Visible = false;
+            this.btnSelectMusic.Click += new System.EventHandler(this.GenreButton_Click);
             // 
             // btnSelectMovies
             // 
             this.btnSelectMovies.Appearance.Font = new System.Drawing.Font("Segoe UI", 10F, System.Drawing.FontStyle.Bold);
             this.btnSelectMovies.Appearance.Options.UseFont = true;
-            this.btnSelectMovies.Location = new System.Drawing.Point(420, 70);
+            this.btnSelectMovies.Location = new System.Drawing.Point(400, 70);
             this.btnSelectMovies.Name = "btnSelectMovies";
-            this.btnSelectMovies.Size = new System.Drawing.Size(160, 40);
+            this.btnSelectMovies.Size = new System.Drawing.Size(150, 40);
             this.btnSelectMovies.TabIndex = 5;
             this.btnSelectMovies.Text = "SEÇ";
             this.btnSelectMovies.Visible = false;
@@ -273,9 +318,9 @@ namespace VibeMap.Forms
             // 
             this.btnSelectSeries.Appearance.Font = new System.Drawing.Font("Segoe UI", 10F, System.Drawing.FontStyle.Bold);
             this.btnSelectSeries.Appearance.Options.UseFont = true;
-            this.btnSelectSeries.Location = new System.Drawing.Point(220, 70);
+            this.btnSelectSeries.Location = new System.Drawing.Point(210, 70);
             this.btnSelectSeries.Name = "btnSelectSeries";
-            this.btnSelectSeries.Size = new System.Drawing.Size(160, 40);
+            this.btnSelectSeries.Size = new System.Drawing.Size(150, 40);
             this.btnSelectSeries.TabIndex = 4;
             this.btnSelectSeries.Text = "SEÇ";
             this.btnSelectSeries.Visible = false;
@@ -287,16 +332,31 @@ namespace VibeMap.Forms
             this.btnSelectGames.Appearance.Options.UseFont = true;
             this.btnSelectGames.Location = new System.Drawing.Point(20, 70);
             this.btnSelectGames.Name = "btnSelectGames";
-            this.btnSelectGames.Size = new System.Drawing.Size(160, 40);
+            this.btnSelectGames.Size = new System.Drawing.Size(150, 40);
             this.btnSelectGames.TabIndex = 3;
             this.btnSelectGames.Text = "SEÇ";
             this.btnSelectGames.Visible = false;
             this.btnSelectGames.Click += new System.EventHandler(this.GenreButton_Click);
             // 
+            // chkMusic
+            // 
+            this.chkMusic.Location = new System.Drawing.Point(585, 25);
+            this.chkMusic.Name = "chkMusic";
+            this.chkMusic.Properties.AllowFocused = false;
+            this.chkMusic.Properties.Appearance.Font = new System.Drawing.Font("Segoe UI", 12F, System.Drawing.FontStyle.Bold);
+            this.chkMusic.Properties.Appearance.Options.UseFont = true;
+            this.chkMusic.Properties.Caption = "MÜZİK";
+            this.chkMusic.Properties.CheckStyle = DevExpress.XtraEditors.Controls.CheckStyles.Radio;
+            this.chkMusic.Properties.RadioGroupIndex = 1;
+            this.chkMusic.Size = new System.Drawing.Size(150, 32);
+            this.chkMusic.TabIndex = 6;
+            this.chkMusic.TabStop = false;
+            this.chkMusic.CheckedChanged += new System.EventHandler(this.CategoryCheck_Changed);
+            // 
             // chkMovies
             // 
             this.chkMovies.EditValue = true;
-            this.chkMovies.Location = new System.Drawing.Point(420, 25);
+            this.chkMovies.Location = new System.Drawing.Point(400, 25);
             this.chkMovies.Name = "chkMovies";
             this.chkMovies.Properties.AllowFocused = false;
             this.chkMovies.Properties.Appearance.Font = new System.Drawing.Font("Segoe UI", 12F, System.Drawing.FontStyle.Bold);
@@ -304,13 +364,13 @@ namespace VibeMap.Forms
             this.chkMovies.Properties.Caption = "FİLMLER";
             this.chkMovies.Properties.CheckStyle = DevExpress.XtraEditors.Controls.CheckStyles.Radio;
             this.chkMovies.Properties.RadioGroupIndex = 1;
-            this.chkMovies.Size = new System.Drawing.Size(160, 32);
+            this.chkMovies.Size = new System.Drawing.Size(150, 32);
             this.chkMovies.TabIndex = 2;
             this.chkMovies.CheckedChanged += new System.EventHandler(this.CategoryCheck_Changed);
             // 
             // chkSeries
             // 
-            this.chkSeries.Location = new System.Drawing.Point(220, 25);
+            this.chkSeries.Location = new System.Drawing.Point(210, 25);
             this.chkSeries.Name = "chkSeries";
             this.chkSeries.Properties.AllowFocused = false;
             this.chkSeries.Properties.Appearance.Font = new System.Drawing.Font("Segoe UI", 12F, System.Drawing.FontStyle.Bold);
@@ -318,7 +378,7 @@ namespace VibeMap.Forms
             this.chkSeries.Properties.Caption = "DİZİLER";
             this.chkSeries.Properties.CheckStyle = DevExpress.XtraEditors.Controls.CheckStyles.Radio;
             this.chkSeries.Properties.RadioGroupIndex = 1;
-            this.chkSeries.Size = new System.Drawing.Size(160, 32);
+            this.chkSeries.Size = new System.Drawing.Size(150, 32);
             this.chkSeries.TabIndex = 1;
             this.chkSeries.TabStop = false;
             this.chkSeries.CheckedChanged += new System.EventHandler(this.CategoryCheck_Changed);
@@ -333,7 +393,7 @@ namespace VibeMap.Forms
             this.chkGames.Properties.Caption = "OYUNLAR";
             this.chkGames.Properties.CheckStyle = DevExpress.XtraEditors.Controls.CheckStyles.Radio;
             this.chkGames.Properties.RadioGroupIndex = 1;
-            this.chkGames.Size = new System.Drawing.Size(160, 32);
+            this.chkGames.Size = new System.Drawing.Size(150, 32);
             this.chkGames.TabIndex = 0;
             this.chkGames.TabStop = false;
             this.chkGames.CheckedChanged += new System.EventHandler(this.CategoryCheck_Changed);
@@ -412,6 +472,7 @@ namespace VibeMap.Forms
             ((System.ComponentModel.ISupportInitialize)(this.chkMovies.Properties)).EndInit();
             ((System.ComponentModel.ISupportInitialize)(this.chkSeries.Properties)).EndInit();
             ((System.ComponentModel.ISupportInitialize)(this.chkGames.Properties)).EndInit();
+            ((System.ComponentModel.ISupportInitialize)(this.chkMusic.Properties)).EndInit();
             ((System.ComponentModel.ISupportInitialize)(this.picHeroMain.Properties)).EndInit();
             ((System.ComponentModel.ISupportInitialize)(this.picRobot.Properties)).EndInit();
             this.ResumeLayout(false);
@@ -431,6 +492,8 @@ namespace VibeMap.Forms
         private DevExpress.XtraEditors.PanelControl pnlSettings;
         private DevExpress.XtraEditors.LabelControl lblChangePicture;
         private DevExpress.XtraEditors.LabelControl lblChangeName;
+        private DevExpress.XtraEditors.LabelControl lblApiSettings;
+        private DevExpress.XtraEditors.LabelControl lblExportPdfReport;
         private DevExpress.XtraEditors.PanelControl pnlMagnified;
         private DevExpress.XtraEditors.PictureEdit picLargeProfile;
         private DevExpress.XtraEditors.PanelControl pnlProfile;
@@ -440,9 +503,11 @@ namespace VibeMap.Forms
         private DevExpress.XtraEditors.CheckEdit chkGames;
         private DevExpress.XtraEditors.CheckEdit chkSeries;
         private DevExpress.XtraEditors.CheckEdit chkMovies;
+        private DevExpress.XtraEditors.CheckEdit chkMusic;
         private DevExpress.XtraEditors.SimpleButton btnSelectGames;
         private DevExpress.XtraEditors.SimpleButton btnSelectSeries;
         private DevExpress.XtraEditors.SimpleButton btnSelectMovies;
+        private DevExpress.XtraEditors.SimpleButton btnSelectMusic;
         private DevExpress.XtraEditors.PictureEdit picHeroMain;
         private DevExpress.XtraEditors.SimpleButton btnMainSelect;
         private DevExpress.XtraEditors.PictureEdit picRobot;
